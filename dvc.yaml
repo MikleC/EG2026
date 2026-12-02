@@ -1,0 +1,47 @@
+stages:
+  prepare:
+    cmd: python simulate.py
+    deps:
+      - simulate.py
+      - telemetry.py
+      - requirements.txt
+    outs:
+      - data/raw.csv
+      - data/train.csv
+      - data/test.csv
+      - data/drift.csv
+  train:
+    cmd: python experiment.py train
+    deps:
+      - experiment.py
+      - telemetry.py
+      - simulate.py
+      - requirements.txt
+      - data/train.csv
+    outs:
+      - results/model.joblib
+      - results/training.json
+      - results/grid_scores.csv
+      - results/optuna_scores.csv
+  evaluate:
+    cmd: python experiment.py evaluate
+    deps:
+      - experiment.py
+      - telemetry.py
+      - data/test.csv
+      - results/model.joblib
+    outs:
+      - results/evaluation.json
+      - results/predictions.csv
+  monitor:
+    cmd: python experiment.py monitor
+    deps:
+      - experiment.py
+      - requirements.txt
+      - data/drift.csv
+    outs:
+      - results/evidently_control.html
+      - results/evidently_changed.html
+      - results/evidently_control.json
+      - results/evidently_changed.json
+      - results/drift_summary.json

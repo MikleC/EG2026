@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.dvc-site/
+mlflow.db*
+mlruns/
+mlartifacts/
+runtime/
+.env
+figures/
+/v44_received.csv

@@ -1,0 +1,14 @@
+numpy==2.5.5
+scipy==1.18.1
+pandas==2.3.3
+joblib==1.6.0
+scikit-learn==1.9.1
+matplotlib==3.10.8
+mlflow-skinny==3.8.1
+SQLAlchemy==2.0.44
+evidently==0.7.20
+optuna==4.6.0
+dvc==3.66.1
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
