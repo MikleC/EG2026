@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Телеметрия экструзионной линии</title>
+<style>
+:root { color-scheme: light; font: 15px/1.45 "Segoe UI", Arial, sans-serif; color: #242d31; background: #fff; }
+body { margin: 0; }
+main { max-width: 1310px; margin: 35px auto; padding: 0 28px 30px; }
+header { border-bottom: 2px solid #39494c; padding-bottom: 16px; }
+h1 { margin: 0 0 6px; font-size: clamp(23px, 3vw, 32px); font-weight: 650; letter-spacing: -.025em; }
+h2 { font-size: 17px; margin: 0 0 9px; font-weight: 650; }
+.meta { color: #48555c; margin: 0 0 8px; }
+.trend { margin: 22px 0 16px; }
+.chart { width: min(100%, 990px); display: block; margin-inline: auto; }
+.results { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 30px; align-items: start; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 9px; text-align: left; border-bottom: 1px solid #dde2e4; }
+th { font-size: 13px; font-weight: 650; background: #eff2f2; }
+.num { text-align: right; white-space: nowrap; }
+td:first-child { overflow-wrap: anywhere; }
+.alert { color: #8d3023; font-weight: 650; }
+a { color: #22534b; text-underline-offset: 3px; }
+@media (max-width: 920px) { .results { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 560px) { main { padding-inline: 14px; } th, td { padding: 6px; font-size: 13px; } }
+</style>
+</head>
+<body><main>
+<header>
+<h1>Телеметрия экструзионной линии</h1>
+<p class="meta" id="overview" role="status">Соединение с сервисом</p>
+</header>
+<section class="trend" aria-labelledby="trend-title">
+<h2 id="trend-title">Температура зоны 6 и оценка модели</h2>
+<img class="chart" id="trend" src="/trend.png" alt="Два графика по последним записям журнала">
+</section>
+<div class="results">
+<section aria-labelledby="windows-title">
+<h2 id="windows-title">Журнал окон</h2>
+<div class="table-wrap"><table><thead><tr><th>Окно</th><th class="num">Среднее, °C</th><th class="num">Оценка</th><th>Решение</th></tr></thead><tbody id="windows"></tbody></table></div>
+</section>
+<section aria-labelledby="reports-title">
+<h2 id="reports-title">Отчёты о дрейфе температуры</h2>
+<p class="meta" id="drift-rule">Сравнение с эталоном.</p>
+<div class="table-wrap"><table><thead><tr><th>Серия / группа</th><th class="num">p-значение</th><th>Результат</th><th>Отчёт</th></tr></thead><tbody id="reports"></tbody></table></div>
+</section>
+</div>
+</main><script>
+const number = new Intl.NumberFormat("ru", {maximumFractionDigits: 3});
+const put = (row, value) => {const cell = row.insertCell(); cell.textContent = value; return cell;};
+const windowRows = document.getElementById("windows");
+const reportRows = document.getElementById("reports");
+function empty(table, message) { const cell = put(table.insertRow(), message); cell.colSpan = 4; }
+async function refresh() {
+  const overview = document.getElementById("overview");
+  try {
+    const response = await fetch("/status", {cache: "no-store"});
+    if (!response.ok) throw new Error(response.status);
+    const data = await response.json();
+    overview.textContent = "Обработано окон: " + data.windows + ". Тревог: " + data.alerts + ".";
+    document.getElementById("drift-rule").textContent =
+      "В группе " + data.batch_size + " окон. Сигнал при p < " + number.format(data.threshold) + ".";
+    document.getElementById("trend").src = "/trend.png?" + data.windows;
+    windowRows.replaceChildren();
+    reportRows.replaceChildren();
+    if (!data.recent.length) empty(windowRows, "Ожидание первого окна");
+    if (!data.reports.length) empty(reportRows, "Ожидание полной группы");
+    for (const w of data.recent) {
+      const row = windowRows.insertRow();
+      put(row, w.window);
+      put(row, w.temperature_mean === null ? "—" : number.format(w.temperature_mean)).className = "num";
+      put(row, number.format(w.score)).className = "num";
+      const cell = put(row, w.alert ? "Тревога" : "Штатно");
+      if (w.alert) cell.className = "alert";
+    }
+    for (const r of data.reports) {
+      const row = reportRows.insertRow();
+      put(row, r.series + " / " + r.batch);
+      put(row, r.p_value < 0.001 ? "< 0,001" : number.format(r.p_value)).className = "num";
+      const cell = put(row, r.drift ? "Обнаружен" : "Не обнаружен");
+      if (r.drift) cell.className = "alert";
+      const link = document.createElement("a");
+      link.textContent = "Evidently";
+      link.href = "/reports/" + encodeURIComponent(r.series) + "/" + r.batch;
+      row.insertCell().append(link);
+    }
+  } catch (error) {
+    overview.textContent = "Сервис недоступен. Повтор через 5 секунд.";
+  }
+}
+refresh();
+setInterval(refresh, 5000);
+</script></body></html>
